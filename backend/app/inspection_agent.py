@@ -14,7 +14,11 @@ from app import geospatial
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 logger = logging.getLogger(__name__)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini"
+BASE_URL = (
+    os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").strip().rstrip("/")
+    or "https://api.deepseek.com"
+)
+MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-pro").strip() or "deepseek-v4-pro"
 MAX_TOOL_ROUNDS = 5
 MAX_503_RETRIES = 3
 RETRY_BASE_DELAY_SECONDS = 1.0
@@ -60,7 +64,6 @@ FUNCTION_TOOLS = [
         "function": {
             "name": name,
             "description": TOOL_DESCRIPTIONS[name],
-            "strict": True,
             "parameters": {
                 "type": "object",
                 "properties": {},
@@ -103,14 +106,14 @@ def _create_completion_with_retry(client: OpenAI, **request: Any) -> Any:
             )
             delay = random.uniform(0.0, delay_limit)
             logger.warning(
-                "OpenAI returned HTTP 503; retry %d/%d in %.2f seconds.",
+                "DeepSeek returned HTTP 503; retry %d/%d in %.2f seconds.",
                 retry_index + 1,
                 MAX_503_RETRIES,
                 delay,
             )
             time.sleep(delay)
 
-    raise AgentExecutionError("OpenAI retry limit was exhausted.")
+    raise AgentExecutionError("DeepSeek retry limit was exhausted.")
 
 
 def _execute_tool(name: str, arguments_json: str) -> dict[str, Any]:
@@ -135,10 +138,10 @@ def _execute_tool(name: str, arguments_json: str) -> dict[str, Any]:
 
 
 def run_inspection(title: str, request: str) -> dict:
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("DEEPSEEK_API_KEY")
     if not api_key:
         raise AgentConfigurationError(
-            "OpenAI is not configured. Set OPENAI_API_KEY in backend/.env."
+            "DeepSeek is not configured. Set DEEPSEEK_API_KEY in backend/.env."
         )
 
     messages: list[dict[str, Any]] = [
@@ -157,7 +160,7 @@ def run_inspection(title: str, request: str) -> dict:
     successful_tool_calls = 0
 
     try:
-        with OpenAI(api_key=api_key, max_retries=0) as client:
+        with OpenAI(api_key=api_key, base_url=BASE_URL, max_retries=0) as client:
             for round_index in range(MAX_TOOL_ROUNDS):
                 response = _create_completion_with_retry(
                     client,
@@ -166,12 +169,13 @@ def run_inspection(title: str, request: str) -> dict:
                     tools=FUNCTION_TOOLS,
                     tool_choice="required" if round_index == 0 else "auto",
                     temperature=0.2,
-                    max_completion_tokens=1400,
+                    max_tokens=1400,
+                    extra_body={"thinking": {"type": "disabled"}},
                 )
                 choices = response.choices
                 if not choices:
                     raise AgentExecutionError(
-                        "The OpenAI API returned no inspection summary."
+                        "The DeepSeek API returned no inspection summary."
                     )
 
                 message = choices[0].message
@@ -222,7 +226,7 @@ def run_inspection(title: str, request: str) -> dict:
                 text = (message.content or "").strip()
                 if not text:
                     raise AgentExecutionError(
-                        "The OpenAI API returned no inspection summary."
+                        "The DeepSeek API returned no inspection summary."
                     )
                 if successful_tool_calls == 0:
                     raise AgentDataUnavailableError(
@@ -236,17 +240,17 @@ def run_inspection(title: str, request: str) -> dict:
                     "tools_used": tools_used,
                 }
     except OpenAIError as error:
-        logger.exception("OpenAI inspection request failed")
+        logger.exception("DeepSeek inspection request failed")
         if isinstance(error, APIStatusError) and error.status_code == 503:
             raise AgentProviderError(
-                "OpenAI is temporarily unavailable after bounded retries. "
+                "DeepSeek is temporarily unavailable after bounded retries. "
                 "Please try again shortly."
             ) from error
         raise AgentProviderError(
-            "The OpenAI inspection service could not complete the request. "
-            "Check OPENAI_API_KEY and the configured model."
+            "The DeepSeek inspection service could not complete the request. "
+            "Check DEEPSEEK_API_KEY and the configured model."
         ) from error
 
     raise AgentExecutionError(
-        "The OpenAI API exceeded the geospatial tool-call limit without a summary."
+        "The DeepSeek API exceeded the geospatial tool-call limit without a summary."
     )

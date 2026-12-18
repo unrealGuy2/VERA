@@ -41,16 +41,19 @@ the frontend proxy at <http://localhost:3000/api/health>.
 
 ## AI inspections
 
-The inspection agent uses the official OpenAI Python SDK with function calling
-and defaults to `gpt-4.1-mini`. It requires an OpenAI API key; no key is
+The inspection agent uses the OpenAI Python SDK to call DeepSeek's
+OpenAI-compatible Chat Completions API at `https://api.deepseek.com`. It
+defaults to `deepseek-v4-pro` and requires a DeepSeek API key; no key is
 included in this repository. In `backend/`, create a local environment file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Set `OPENAI_API_KEY` in `backend/.env` before starting the API. You may set
-`OPENAI_MODEL` there to use a different model that supports function calling.
+Set `DEEPSEEK_API_KEY` in `backend/.env` before starting the API. You may set
+`DEEPSEEK_MODEL` or `DEEPSEEK_BASE_URL` there to override the defaults. The
+agent disables DeepSeek thinking mode for its tool-call cycle so the initial
+required geospatial function call remains supported.
 The agent calls the existing raster analysis services before producing
 findings. Requests and results are not persisted by VERA.
 

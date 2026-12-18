@@ -19,7 +19,7 @@ def make_status_error(status_code: int) -> APIStatusError:
         status_code,
         headers={},
         request=httpx.Request(
-            "POST", "https://api.openai.com/v1/chat/completions"
+            "POST", "https://api.deepseek.com/chat/completions"
         ),
     )
     return APIStatusError(
@@ -62,7 +62,7 @@ class FakeCompletions:
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
 
-class FakeOpenAIClient:
+class FakeDeepSeekClient:
     def __init__(self) -> None:
         self.chat = SimpleNamespace(completions=FakeCompletions())
 
@@ -74,8 +74,8 @@ class FakeOpenAIClient:
 
 
 class InspectionAgentTests(unittest.TestCase):
-    def test_requires_openai_api_key(self) -> None:
-        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
+    def test_requires_deepseek_api_key(self) -> None:
+        with patch.dict(os.environ, {"DEEPSEEK_API_KEY": ""}):
             with self.assertRaises(inspection_agent.AgentConfigurationError):
                 inspection_agent.run_inspection(
                     "Vegetation review", "Review the observed vegetation changes."
@@ -83,9 +83,9 @@ class InspectionAgentTests(unittest.TestCase):
 
     @unittest.skipUnless(RASTERS_AVAILABLE, "GeoTIFF datasets are not installed.")
     def test_executes_a_real_geospatial_tool_before_summarizing(self) -> None:
-        fake_client = FakeOpenAIClient()
+        fake_client = FakeDeepSeekClient()
         with (
-            patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}),
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-key"}),
             patch(
                 "app.inspection_agent.OpenAI", return_value=fake_client
             ) as factory,
@@ -94,9 +94,18 @@ class InspectionAgentTests(unittest.TestCase):
                 "Vegetation review", "Review the 2024 vegetation indicators."
             )
 
-        factory.assert_called_once_with(api_key="test-key", max_retries=0)
+        factory.assert_called_once_with(
+            api_key="test-key",
+            base_url=inspection_agent.BASE_URL,
+            max_retries=0,
+        )
         first_request = fake_client.chat.completions.requests[0]
         self.assertEqual(first_request["tool_choice"], "required")
+        self.assertEqual(first_request["model"], inspection_agent.MODEL)
+        self.assertEqual(first_request["max_tokens"], 1400)
+        self.assertEqual(
+            first_request["extra_body"], {"thinking": {"type": "disabled"}}
+        )
         self.assertEqual(
             {
                 tool["function"]["name"] for tool in first_request["tools"]
@@ -109,9 +118,9 @@ class InspectionAgentTests(unittest.TestCase):
         self.assertIn("retrieved raster measurements", result["response"])
 
     def test_does_not_summarize_when_no_measurements_are_available(self) -> None:
-        fake_client = FakeOpenAIClient()
+        fake_client = FakeDeepSeekClient()
         with (
-            patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}),
+            patch.dict(os.environ, {"DEEPSEEK_API_KEY": "test-key"}),
             patch("app.inspection_agent.OpenAI", return_value=fake_client),
             patch(
                 "app.inspection_agent.geospatial.get_vegetation_summary",
@@ -126,7 +135,7 @@ class InspectionAgentTests(unittest.TestCase):
         self.assertIn('"available": false', fake_client.chat.completions.tool_result)
 
     def test_retries_transient_503_with_exponential_jitter(self) -> None:
-        fake_client = FakeOpenAIClient()
+        fake_client = FakeDeepSeekClient()
         successful_response = object()
         unavailable = make_status_error(503)
         with (
@@ -154,7 +163,7 @@ class InspectionAgentTests(unittest.TestCase):
         self.assertEqual(sleep.call_args_list, [call(0.25), call(0.75)])
 
     def test_stops_after_three_retries_for_persistent_503(self) -> None:
-        fake_client = FakeOpenAIClient()
+        fake_client = FakeDeepSeekClient()
         unavailable = make_status_error(503)
         with (
             patch.object(
@@ -171,7 +180,7 @@ class InspectionAgentTests(unittest.TestCase):
         self.assertEqual(create.call_count, 4)
 
     def test_does_not_retry_non_503_provider_errors(self) -> None:
-        fake_client = FakeOpenAIClient()
+        fake_client = FakeDeepSeekClient()
         invalid_request = make_status_error(400)
         with (
             patch.object(
