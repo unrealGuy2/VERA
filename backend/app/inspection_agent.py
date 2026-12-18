@@ -5,14 +5,15 @@ from pathlib import Path
 from typing import Any, Callable
 
 from dotenv import load_dotenv
-from openai import OpenAI, OpenAIError
+from google import genai
+from google.genai import errors, types
 
 from app import geospatial
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 logger = logging.getLogger(__name__)
-MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini"
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
 MAX_TOOL_ROUNDS = 5
 
 SYSTEM_PROMPT = """You are VERA, an evidence-based vegetation inspection assistant.
@@ -41,21 +42,12 @@ TOOL_FUNCTIONS: dict[str, Callable[[], dict]] = {
     "get_vegetation_change": geospatial.get_change_summary,
 }
 
-FUNCTION_TOOLS = [
-    {
-        "type": "function",
-        "function": {
-            "name": name,
-            "description": description,
-            "parameters": {
-                "type": "object",
-                "properties": {},
-                "required": [],
-                "additionalProperties": False,
-            },
-            "strict": True,
-        },
-    }
+FUNCTION_DECLARATIONS = [
+    types.FunctionDeclaration(
+        name=name,
+        description=description,
+        parameters=types.Schema(type=types.Type.OBJECT, properties={}, required=[]),
+    )
     for name, description in (
         ("get_vegetation_2024", "Read actual 2024 NDVI, NDMI, and SAVI raster statistics."),
         ("get_vegetation_2025", "Read actual 2025 NDVI, NDMI, and SAVI raster statistics."),
@@ -64,6 +56,7 @@ FUNCTION_TOOLS = [
         ("get_vegetation_change", "Read actual NDVI change raster statistics."),
     )
 ]
+FUNCTION_TOOLS = [types.Tool(function_declarations=FUNCTION_DECLARATIONS)]
 
 
 class AgentConfigurationError(Exception):
@@ -104,88 +97,97 @@ def _execute_tool(name: str, arguments_json: str) -> dict[str, Any]:
 
 
 def run_inspection(title: str, request: str) -> dict:
-    api_key = os.getenv("OPENAI_API_KEY")
+    api_key = os.getenv("GEMINI_API_KEY")
     if not api_key:
         raise AgentConfigurationError(
-            "OpenAI is not configured. Set OPENAI_API_KEY in backend/.env."
+            "Gemini is not configured. Set GEMINI_API_KEY in backend/.env."
         )
 
-    messages: list[dict[str, Any]] = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {
-            "role": "user",
-            "content": (
-                f"Inspection title: {title}\n"
-                "Study area: Du, Jos South, Plateau State, Nigeria\n"
-                f"Observation period: 2024–2025\nRequest: {request}"
-            ),
-        },
+    contents: list[types.Content] = [
+        types.Content(
+            role="user",
+            parts=[
+                types.Part.from_text(
+                    text=(
+                        f"Inspection title: {title}\n"
+                        "Study area: Du, Jos South, Plateau State, Nigeria\n"
+                        f"Observation period: 2024–2025\nRequest: {request}"
+                    )
+                )
+            ],
+        )
     ]
     tools_used: list[dict[str, Any]] = []
     successful_tool_calls = 0
 
     try:
-        with OpenAI(api_key=api_key) as client:
+        with genai.Client(api_key=api_key) as client:
             for round_index in range(MAX_TOOL_ROUNDS):
-                response = client.chat.completions.create(
+                response = client.models.generate_content(
                     model=MODEL,
-                    messages=messages,
-                    tools=FUNCTION_TOOLS,
-                    tool_choice="required" if round_index == 0 else "auto",
-                    parallel_tool_calls=False,
-                    max_completion_tokens=1400,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT,
+                        tools=FUNCTION_TOOLS,
+                        tool_config=types.ToolConfig(
+                            function_calling_config=types.FunctionCallingConfig(
+                                mode="ANY" if round_index == 0 else "AUTO"
+                            )
+                        ),
+                        temperature=0.2,
+                        max_output_tokens=1400,
+                    ),
                 )
-                if not response.choices:
+                candidates = response.candidates or []
+                if not candidates or candidates[0].content is None:
                     raise AgentExecutionError(
-                        "The AI provider returned no inspection summary."
+                        "The Gemini API returned no inspection summary."
                     )
-                message = response.choices[0].message
 
-                if message.tool_calls:
-                    assistant_message: dict[str, Any] = {
-                        "role": "assistant",
-                        "tool_calls": [
-                            {
-                                "id": tool_call.id,
-                                "type": "function",
-                                "function": {
-                                    "name": tool_call.function.name,
-                                    "arguments": tool_call.function.arguments,
-                                },
-                            }
-                            for tool_call in message.tool_calls
-                        ],
-                    }
-                    messages.append(assistant_message)
+                model_content = candidates[0].content
+                function_calls = [
+                    part.function_call
+                    for part in model_content.parts or []
+                    if part.function_call is not None
+                ]
 
-                    for tool_call in message.tool_calls:
+                if function_calls:
+                    contents.append(model_content)
+                    function_responses = []
+                    for function_call in function_calls:
+                        arguments = function_call.args or {}
                         result = _execute_tool(
-                            tool_call.function.name,
-                            tool_call.function.arguments,
+                            function_call.name,
+                            json.dumps(arguments, allow_nan=False),
                         )
                         if result["available"]:
                             successful_tool_calls += 1
                         tools_used.append(
                             {
-                                "name": tool_call.function.name,
+                                "name": function_call.name,
                                 "label": TOOL_LABELS.get(
-                                    tool_call.function.name, "Geospatial data tool"
+                                    function_call.name, "Geospatial data tool"
                                 ),
                                 "available": result["available"],
                             }
                         )
-                        messages.append(
-                            {
-                                "role": "tool",
-                                "tool_call_id": tool_call.id,
-                                "content": json.dumps(result, allow_nan=False),
-                            }
+                        function_responses.append(
+                            types.Part.from_function_response(
+                                name=function_call.name,
+                                response=result,
+                            )
                         )
+                    contents.append(
+                        types.Content(role="user", parts=function_responses)
+                    )
                     continue
 
-                if not message.content:
+                text = "\n".join(
+                    part.text for part in model_content.parts or [] if part.text
+                ).strip()
+                if not text:
                     raise AgentExecutionError(
-                        "The AI provider returned no inspection summary."
+                        "The Gemini API returned no inspection summary."
                     )
                 if successful_tool_calls == 0:
                     raise AgentDataUnavailableError(
@@ -195,15 +197,16 @@ def run_inspection(title: str, request: str) -> dict:
                 return {
                     "status": "complete",
                     "title": title,
-                    "response": message.content,
+                    "response": text,
                     "tools_used": tools_used,
                 }
-    except OpenAIError as error:
-        logger.exception("OpenAI inspection request failed")
+    except errors.APIError as error:
+        logger.exception("Gemini inspection request failed")
         raise AgentProviderError(
-            "The OpenAI inspection service could not complete the request."
+            "The Gemini inspection service could not complete the request. "
+            "Check GEMINI_API_KEY and the configured model."
         ) from error
 
     raise AgentExecutionError(
-        "The AI provider exceeded the geospatial tool-call limit without a summary."
+        "The Gemini API exceeded the geospatial tool-call limit without a summary."
     )

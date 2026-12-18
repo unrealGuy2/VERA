@@ -473,7 +473,7 @@ export function VeraDashboard() {
                       <p>
                         Calling geospatial data tools and preparing an
                         evidence-based summary. The request and measurements
-                        are sent to OpenAI and are not saved by VERA.
+                        are sent to Gemini and are not saved by VERA.
                       </p>
                     </div>
                   </div>
@@ -523,7 +523,7 @@ export function VeraDashboard() {
                 <div className="inspection-disclaimer">
                   <Icon name="info" />
                   Findings use available raster data. Requests are sent to
-                  OpenAI and are not saved as inspection records.
+                  Gemini and are not saved as inspection records.
                 </div>
               </div>
             </section>
