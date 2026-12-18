@@ -1539,6 +1539,53 @@ textarea:focus-visible {
   white-space: pre-wrap;
 }
 
+.report-actions {
+  display: grid;
+  justify-items: start;
+  gap: 7px;
+  padding-top: 10px;
+}
+
+.report-download {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #456a4d;
+  border-radius: 4px;
+  background: #203d2a;
+  color: #d7e8da;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.report-download:hover {
+  border-color: #6a9c72;
+  background: #2b5035;
+}
+
+.report-download:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.report-download svg {
+  width: 13px;
+  height: 13px;
+}
+
+.report-error {
+  margin: 0;
+  color: #d4a39a;
+  font-size: 9px;
+  line-height: 1.45;
+}
+
 .inspection-disclaimer {
   display: flex;
   align-items: flex-start;

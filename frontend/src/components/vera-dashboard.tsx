@@ -22,6 +22,7 @@ type IconName =
   | "calendar"
   | "layers"
   | "send"
+  | "download"
   | "info"
   | "activity"
   | "chevron";
@@ -35,6 +36,11 @@ type InspectionAgentResult = {
     label: string;
     available: boolean;
   }[];
+};
+
+type CompletedInspectionContext = {
+  title: string;
+  request: string;
 };
 
 function Icon({ name }: { name: IconName }) {
@@ -51,6 +57,7 @@ function Icon({ name }: { name: IconName }) {
       "M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1zM8 13h3m-3 4h3m3-4h2",
     layers: "m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5",
     send: "m22 2-7 20-4-9-9-4 20-7zM22 2 11 13",
+    download: "M12 3v12m0 0 4-4m-4 4-4-4m-5 7v3h18v-3",
     info: "M12 11v6m0-10h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z",
     activity: "M3 12h4l3-8 4 16 3-8h4",
     chevron: "m9 18 6-6-6-6",
@@ -104,13 +111,18 @@ export function VeraDashboard() {
   const [requestFeedback, setRequestFeedback] = useState("");
   const [agentStatus, setAgentStatus] = useState<AgentStatus>("idle");
   const [agentError, setAgentError] = useState("");
+  const [reportStatus, setReportStatus] = useState<"idle" | "loading">("idle");
+  const [reportError, setReportError] = useState("");
   const [agentResult, setAgentResult] = useState<InspectionAgentResult | null>(
     null,
   );
+  const [completedInspectionContext, setCompletedInspectionContext] =
+    useState<CompletedInspectionContext | null>(null);
 
   async function handleInspectionSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const request = inspectionRequest.trim();
+    const title = inspectionTitle.trim() || "Vegetation inspection";
 
     if (request.length < 8) {
       setRequestFeedback("Enter an inspection request with at least 8 characters.");
@@ -119,7 +131,9 @@ export function VeraDashboard() {
 
     setRequestFeedback("");
     setAgentError("");
+    setReportError("");
     setAgentResult(null);
+    setCompletedInspectionContext(null);
     setAgentStatus("running");
 
     try {
@@ -127,7 +141,7 @@ export function VeraDashboard() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title: inspectionTitle.trim() || "Vegetation inspection",
+          title,
           request,
         }),
       });
@@ -153,6 +167,7 @@ export function VeraDashboard() {
       }
 
       setAgentResult(payload);
+      setCompletedInspectionContext({ title, request });
       setAgentStatus("complete");
     } catch (error) {
       setAgentError(
@@ -161,6 +176,60 @@ export function VeraDashboard() {
           : "The inspection request could not be completed.",
       );
       setAgentStatus("error");
+    }
+  }
+
+  async function handleDownloadReport() {
+    if (!agentResult || !completedInspectionContext) return;
+
+    setReportError("");
+    setReportStatus("loading");
+    try {
+      const response = await fetch("/api/inspections/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: completedInspectionContext.title,
+          request: completedInspectionContext.request,
+          response: agentResult.response,
+          tools_used: agentResult.tools_used,
+        }),
+      });
+
+      if (!response.ok) {
+        let message = "The PDF report could not be generated.";
+        const payload = (await response.json().catch(() => null)) as
+          | { detail?: unknown }
+          | null;
+        if (typeof payload?.detail === "string") message = payload.detail;
+        throw new Error(message);
+      }
+
+      const blob = await response.blob();
+      if (!blob.size || !blob.type.includes("application/pdf")) {
+        throw new Error("The report service returned an invalid PDF file.");
+      }
+
+      const disposition = response.headers.get("content-disposition") ?? "";
+      const filename =
+        disposition.match(/filename="?([^";]+)"?/i)?.[1] ??
+        "VERA-inspection-report.pdf";
+      const downloadUrl = URL.createObjectURL(blob);
+      const downloadLink = document.createElement("a");
+      downloadLink.href = downloadUrl;
+      downloadLink.download = filename;
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+    } catch (error) {
+      setReportError(
+        error instanceof Error
+          ? error.message
+          : "The PDF report could not be generated.",
+      );
+    } finally {
+      setReportStatus("idle");
     }
   }
 
@@ -473,7 +542,7 @@ export function VeraDashboard() {
                       <p>
                         Calling geospatial data tools and preparing an
                         evidence-based summary. The request and measurements
-                        are sent to Gemini and are not saved by VERA.
+                        are sent to DeepSeek and are not saved by VERA.
                       </p>
                     </div>
                   </div>
@@ -517,13 +586,31 @@ export function VeraDashboard() {
                     <div className="agent-response-body">
                       {agentResult.response}
                     </div>
+                    <div className="report-actions">
+                      <button
+                        className="report-download"
+                        disabled={reportStatus === "loading"}
+                        onClick={() => void handleDownloadReport()}
+                        type="button"
+                      >
+                        <Icon name="download" />
+                        {reportStatus === "loading"
+                          ? "Generating PDF..."
+                          : "Download PDF report"}
+                      </button>
+                      {reportError && (
+                        <p aria-live="polite" className="report-error" role="alert">
+                          {reportError}
+                        </p>
+                      )}
+                    </div>
                   </section>
                 )}
 
                 <div className="inspection-disclaimer">
                   <Icon name="info" />
                   Findings use available raster data. Requests are sent to
-                  Gemini and are not saved as inspection records.
+                  DeepSeek and are not saved as inspection records.
                 </div>
               </div>
             </section>

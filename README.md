@@ -57,6 +57,13 @@ required geospatial function call remains supported.
 The agent calls the existing raster analysis services before producing
 findings. Requests and results are not persisted by VERA.
 
+## Inspection PDF reports
+
+After an inspection completes, use **Download PDF report** in the inspection
+workspace. The backend exposes `POST /api/inspections/report`, which generates
+the PDF in memory using fresh measurements from the existing raster services.
+Reports are not stored by VERA.
+
 ## Geospatial data
 
 The supplied GeoTIFFs are stored in `backend/data/sentinel2/` and
