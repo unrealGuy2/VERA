@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: vera-backend
+    runtime: python
+    rootDir: backend
+    plan: free
+    region: oregon
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -m app.dataset_bootstrap && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.16
+      - key: GITHUB_DATA_REPOSITORY
+        value: unrealGuy2/vera-geospatial-data
+      - key: GITHUB_DATA_RELEASE_TAG
+        value: v1.0.0
+      - key: GITHUB_DATA_ASSET
+        value: vera-geospatial-data.zip
+      - key: GITHUB_DATA_SHA256
+        value: 4fbedab30016b0a58058ae403c07eb72741dbd7f57eb20826d8b014a8c4e3897
+      - key: GITHUB_DATA_TOKEN
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: DEEPSEEK_MODEL
+        value: deepseek-v4-pro
+      - key: DEEPSEEK_BASE_URL
+        value: https://api.deepseek.com
+      - key: VERA_API_DOCS
+        value: "false"
