@@ -41,19 +41,16 @@ the frontend proxy at <http://localhost:3000/api/health>.
 
 ## AI inspections
 
-The inspection agent uses Google's Gemini API function calling and defaults
-to `gemini-2.5-flash`. It requires a Gemini API key; no key is included in
-this repository. In `backend/`, create a local environment file:
+The inspection agent uses the official OpenAI Python SDK with function calling
+and defaults to `gpt-4.1-mini`. It requires an OpenAI API key; no key is
+included in this repository. In `backend/`, create a local environment file:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Set `GEMINI_API_KEY` in `backend/.env` before starting the API. You may set
-`GEMINI_MODEL` there to use a different model that supports function calling.
-Google has deprecated `gemini-2.5-flash`; API requests for existing projects
-are routed to `gemini-3.5-flash-lite`. For projects that cannot use that model
-alias, set `GEMINI_MODEL=gemini-3.5-flash-lite`.
+Set `OPENAI_API_KEY` in `backend/.env` before starting the API. You may set
+`OPENAI_MODEL` there to use a different model that supports function calling.
 The agent calls the existing raster analysis services before producing
 findings. Requests and results are not persisted by VERA.
 

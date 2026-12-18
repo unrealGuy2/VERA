@@ -1,5 +1,5 @@
 fastapi>=0.115,<1.0
-google-genai>=3,<4
+openai>=1.68,<3
 numpy>=2,<3
 pydantic>=2,<3
 python-dotenv>=1,<2
