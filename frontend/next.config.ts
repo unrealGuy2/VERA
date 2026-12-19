@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
 
     return [
       {
+        source: "/api/inspections",
+        destination: `${backendUrl}/api/inspections`,
+      },
+      {
         source: "/api/inspections/:path*",
         destination: `${backendUrl}/api/inspections/:path*`,
       },
