@@ -7,6 +7,11 @@ import {
   type RasterBounds,
 } from "./geospatial-data-panel";
 import { EarthGlobe } from "./earth-globe";
+import { InspectionMarkdown } from "./inspection-markdown";
+import {
+  normalizeInspectionResult,
+  type InspectionResult,
+} from "../lib/inspection-response";
 
 const StudyAreaMap = dynamic(() => import("./study-area-map"), {
   ssr: false,
@@ -16,14 +21,7 @@ const StudyAreaMap = dynamic(() => import("./study-area-map"), {
 type IconName = "chevron" | "download" | "info" | "send";
 type AgentStatus = "idle" | "running" | "complete" | "error";
 
-type InspectionAgentResult = {
-  response: string;
-  tools_used: {
-    name: string;
-    label: string;
-    available: boolean;
-  }[];
-};
+type InspectionAgentResult = InspectionResult;
 
 type CompletedInspectionContext = {
   title: string;
@@ -125,12 +123,13 @@ export function VeraDashboard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, request }),
       });
-      const payload = (await response.json()) as
-        | InspectionAgentResult
-        | { detail?: unknown };
+      const payload: unknown = await response.json().catch(() => null);
 
       if (!response.ok) {
-        const detail = "detail" in payload ? payload.detail : undefined;
+        const detail =
+          typeof payload === "object" && payload !== null && "detail" in payload
+            ? payload.detail
+            : undefined;
         throw new Error(
           typeof detail === "string"
             ? detail
@@ -138,15 +137,12 @@ export function VeraDashboard() {
         );
       }
 
-      if (
-        !("response" in payload) ||
-        typeof payload.response !== "string" ||
-        !Array.isArray(payload.tools_used)
-      ) {
+      const result = normalizeInspectionResult(payload);
+      if (!result) {
         throw new Error("The inspection service returned an invalid response.");
       }
 
-      setAgentResult(payload);
+      setAgentResult(result);
       setCompletedInspectionContext({ title, request });
       setAgentStatus("complete");
     } catch (error) {
@@ -515,24 +511,45 @@ export function VeraDashboard() {
                 <p>
                   These are the data tools returned by the inspection service.
                 </p>
-                <ul aria-label="Geospatial tools used" className="agent-tool-list">
-                  {agentResult.tools_used.map((tool, index) => (
-                    <li key={`${tool.name}-${index}`}>
-                      <span
-                        aria-hidden="true"
-                        className={`agent-tool-indicator${tool.available ? " is-available" : " is-unavailable"}`}
-                      />
-                      <span>{tool.label}</span>
-                      {!tool.available && <small>Unavailable</small>}
-                    </li>
-                  ))}
-                </ul>
+                {(agentResult.tools_used ?? []).length > 0 ? (
+                  <ul aria-label="Geospatial tools used" className="agent-tool-list">
+                    {(agentResult.tools_used ?? []).map((tool, index) => (
+                      <li key={`${tool.name}-${index}`}>
+                        <span
+                          aria-hidden="true"
+                          className={`agent-tool-indicator${tool.available ? " is-available" : " is-unavailable"}`}
+                        />
+                        <span>{tool.label}</span>
+                        {!tool.available && <small>Unavailable</small>}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No geospatial tools were reported for this inspection.</p>
+                )}
+                {(agentResult.evidence ?? []).length > 0 && (
+                  <dl aria-label="Measured evidence" className="agent-evidence-list">
+                    {(agentResult.evidence ?? []).map((item, index) => (
+                      <div key={`${item.label}-${index}`}>
+                        <dt>{item.label}</dt>
+                        <dd>{item.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </section>
 
               <section aria-labelledby="interpretation-title" className="agent-interpretation">
                 <p className="panel-index">AI interpretation</p>
                 <h3 id="interpretation-title">Findings</h3>
-                <div className="agent-response-body">{agentResult.response}</div>
+                <InspectionMarkdown source={agentResult.response} />
+                {(agentResult.findings ?? []).length > 0 && (
+                  <ul aria-label="Key findings" className="agent-findings-list">
+                    {(agentResult.findings ?? []).map((finding, index) => (
+                      <li key={index}>{finding}</li>
+                    ))}
+                  </ul>
+                )}
                 <div className="report-actions">
                   <button
                     className="report-download"
