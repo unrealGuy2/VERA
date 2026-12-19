@@ -23,6 +23,15 @@ type AgentStatus = "idle" | "running" | "complete" | "error";
 
 type InspectionAgentResult = InspectionResult;
 
+// Geographic stage of the scroll journey, shown beside the wordmark. Indexed by
+// the same activeScene value that drives the globe and the scene copy.
+const journeyLocations = [
+  "Africa",
+  "West Africa",
+  "Nigeria",
+  "Plateau",
+] as const;
+
 type CompletedInspectionContext = {
   title: string;
   request: string;
@@ -281,10 +290,20 @@ export function VeraDashboard() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
+      <header className="topbar" data-scene={activeScene}>
         <a aria-label="VERA overview" className="brand-lockup" href="#overview">
           <span aria-hidden="true" className="brand-mark">V</span>
           <span className="brand-name">VERA</span>
+          <span aria-hidden="true" className="brand-locator">
+            {journeyLocations.map((location, index) => (
+              <span
+                className={`brand-locator-item${activeScene === index ? " is-active" : ""}`}
+                key={location}
+              >
+                {location}
+              </span>
+            ))}
+          </span>
         </a>
         <nav aria-label="Main navigation" className="top-navigation">
           <a href="#overview">Overview</a>
