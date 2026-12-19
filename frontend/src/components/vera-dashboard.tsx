@@ -32,7 +32,7 @@ const journeyLocations = [
   "Plateau",
 ] as const;
 
-// The geospatial tools VERA may call. Labels mirror the backend's TOOL_LABELS.
+// The geospatial tools KARA may call. Labels mirror the backend's TOOL_LABELS.
 // This is capability metadata only: which tools actually ran is reported by the
 // API when the inspection finishes, so the loading state never claims otherwise.
 const availableTools = [
@@ -287,7 +287,7 @@ export function VeraDashboard() {
       const disposition = response.headers.get("content-disposition") ?? "";
       const filename =
         disposition.match(/filename="?([^";]+)"?/i)?.[1] ??
-        "VERA-inspection-report.pdf";
+        "KARA-inspection-report.pdf";
       const downloadUrl = URL.createObjectURL(blob);
       const downloadLink = document.createElement("a");
       downloadLink.href = downloadUrl;
@@ -380,9 +380,9 @@ export function VeraDashboard() {
   return (
     <div className="app-shell">
       <header className="topbar" data-scene={activeScene}>
-        <a aria-label="VERA overview" className="brand-lockup" href="#overview">
-          <span aria-hidden="true" className="brand-mark">V</span>
-          <span className="brand-name">VERA</span>
+        <a aria-label="KARA overview" className="brand-lockup" href="#overview">
+          <span aria-hidden="true" className="brand-mark">K</span>
+          <span className="brand-name">KARA</span>
           <span aria-hidden="true" className="brand-locator">
             {journeyLocations.map((location, index) => (
               <span
@@ -416,10 +416,10 @@ export function VeraDashboard() {
               className="hero-wordmark"
               data-scene={activeScene}
             >
-              <span className="hero-wordmark-v">V</span>ERA
+              <span className="hero-wordmark-initial">K</span>ARA
             </div>
             <div className="journey-topline">
-              <span>VERA / Earth observatory</span>
+              <span>KARA / Earth observatory</span>
             </div>
             <div className="journey-scenes">
               {scenes.map((scene, index) => (
@@ -466,7 +466,7 @@ export function VeraDashboard() {
               <em>in context.</em>
             </h2>
             <p>
-              Explore the study focus, then ask VERA to investigate the
+              Explore the study focus, then ask KARA to investigate the
               available geospatial evidence.
             </p>
           </div>
@@ -494,7 +494,7 @@ export function VeraDashboard() {
               <div className="panel-heading">
                 <div>
                   <p className="panel-index">02 / AI reconnaissance</p>
-                  <h3 id="inspection-title">Ask VERA</h3>
+                  <h3 id="inspection-title">Ask KARA</h3>
                 </div>
                 <span className="agent-status">
                   <span
@@ -533,7 +533,7 @@ export function VeraDashboard() {
 
                 <div className="form-field">
                   <label className="field-label" htmlFor="inspection-request">
-                    What should VERA inspect?
+                    What should KARA inspect?
                   </label>
                   <textarea
                     aria-describedby="inspection-hint"
@@ -548,7 +548,7 @@ export function VeraDashboard() {
                     value={inspectionRequest}
                   />
                   <p className="inspection-hint" id="inspection-hint">
-                    VERA retrieves available raster measurements before
+                    KARA retrieves available raster measurements before
                     producing its interpretation.
                   </p>
                 </div>
@@ -577,20 +577,20 @@ export function VeraDashboard() {
                 <div aria-live="polite" className="agent-progress" role="status">
                   <span aria-hidden="true" className="agent-spinner" />
                   <div className="agent-progress-body">
-                    <strong>Request received. VERA is investigating.</strong>
+                    <strong>Request received. KARA is investigating.</strong>
                     {pendingInspection && (
                       <p className="agent-progress-request">
                         “{pendingInspection.request}”
                       </p>
                     )}
                     <p>
-                      VERA is choosing which geospatial tools to run and
+                      KARA is choosing which geospatial tools to run and
                       reading the measured evidence before it writes its
                       interpretation. Which tools were used will be listed
                       with the report.
                     </p>
                     <ul
-                      aria-label="Geospatial tools VERA can use"
+                      aria-label="Geospatial tools KARA can use"
                       className="agent-progress-tools"
                     >
                       {availableTools.map((tool) => (
@@ -613,7 +613,7 @@ export function VeraDashboard() {
 
               <p className="inspection-disclaimer">
                 <Icon name="info" />
-                Requests are sent to DeepSeek and are not saved by VERA.
+                Requests are sent to DeepSeek and are not saved by KARA.
               </p>
             </section>
           </div>
@@ -744,8 +744,8 @@ export function VeraDashboard() {
       </main>
 
       <footer className="site-footer">
-        <a className="footer-brand" href="#overview">VERA</a>
-        <p>Vegetation &amp; Environmental Reconnaissance Agent</p>
+        <a className="footer-brand" href="#overview">KARA</a>
+        <p>AI-Powered Geospatial Environmental Reconnaissance</p>
         <span>Study focus and map outline are approximate.</span>
       </footer>
     </div>

@@ -113,7 +113,7 @@ function splitTableRow(line: string): string[] {
 
 const tableDivider = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
-/** Parses the Markdown subset VERA's analyses use into renderable blocks. */
+/** Parses the Markdown subset KARA's analyses use into renderable blocks. */
 export function parseMarkdown(
   source: string | null | undefined,
 ): MarkdownBlock[] {

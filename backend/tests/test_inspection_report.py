@@ -45,12 +45,14 @@ class InspectionReportTests(unittest.TestCase):
         self.assertEqual(response.headers["content-type"], "application/pdf")
         self.assertRegex(
             response.headers["content-disposition"],
-            r'attachment; filename="VERA_du-field-review_\d{4}-\d{2}-\d{2}\.pdf"',
+            r'attachment; filename="KARA_du-field-review_\d{4}-\d{2}-\d{2}\.pdf"',
         )
 
         pdf = response.content
         self.assertTrue(pdf.startswith(b"%PDF-"))
         self.assertTrue(pdf.rstrip().endswith(b"%%EOF"))
+        self.assertIn(b"KARA", pdf)
+        self.assertIn(b"AI-POWERED GEOSPATIAL ENVIRONMENTAL RECONNAISSANCE", pdf)
         startxref = re.search(rb"startxref\s+(\d+)\s+%%EOF", pdf)
         self.assertIsNotNone(startxref)
         self.assertTrue(pdf[int(startxref.group(1)) :].startswith(b"xref"))

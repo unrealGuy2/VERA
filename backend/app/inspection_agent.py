@@ -24,7 +24,7 @@ MAX_503_RETRIES = 3
 RETRY_BASE_DELAY_SECONDS = 1.0
 RETRY_MAX_DELAY_SECONDS = 8.0
 
-SYSTEM_PROMPT = """You are VERA, an evidence-based vegetation inspection assistant.
+SYSTEM_PROMPT = """You are KARA, an evidence-based vegetation inspection assistant.
 Use the supplied geospatial function tools before making any factual claim about
 vegetation, land cover, or change. Only report measurements present in tool
 results, and state when a dataset is unavailable. Explain NDVI as a vegetation

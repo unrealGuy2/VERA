@@ -54,7 +54,7 @@ def _styles() -> dict[str, ParagraphStyle]:
     base = getSampleStyleSheet()
     return {
         "brand": ParagraphStyle(
-            "VeraBrand",
+            "KaraBrand",
             parent=base["Normal"],
             fontName="Helvetica-Bold",
             fontSize=18,
@@ -63,7 +63,7 @@ def _styles() -> dict[str, ParagraphStyle]:
             spaceAfter=2,
         ),
         "tagline": ParagraphStyle(
-            "VeraTagline",
+            "KaraTagline",
             parent=base["Normal"],
             fontName="Helvetica",
             fontSize=8,
@@ -179,7 +179,7 @@ def _footer(pdf_canvas: canvas.Canvas, document: SimpleDocTemplate) -> None:
     pdf_canvas.line(_MARGIN, 14 * mm, _PAGE_WIDTH - _MARGIN, 14 * mm)
     pdf_canvas.setFont("Helvetica", 7)
     pdf_canvas.setFillColor(_MUTED)
-    pdf_canvas.drawString(_MARGIN, 9 * mm, "VERA | Vegetation & Environmental Reconnaissance Agent")
+    pdf_canvas.drawString(_MARGIN, 9 * mm, "KARA | AI-Powered Geospatial Environmental Reconnaissance")
     pdf_canvas.drawRightString(
         _PAGE_WIDTH - _MARGIN, 9 * mm, f"Page {document.page}"
     )
@@ -221,7 +221,7 @@ def _report_filename(title: str, report_date: str) -> str:
     normalized = unicodedata.normalize("NFKD", title)
     ascii_title = normalized.encode("ascii", "ignore").decode("ascii").lower()
     slug = re.sub(r"[^a-z0-9]+", "-", ascii_title).strip("-")[:60]
-    return f"VERA_{slug or 'inspection'}_{report_date}.pdf"
+    return f"KARA_{slug or 'inspection'}_{report_date}.pdf"
 
 
 def generate_inspection_report(
@@ -237,9 +237,9 @@ def generate_inspection_report(
     report_date = generated_at.date().isoformat()
     styles = _styles()
     story: list[Any] = [
-        Paragraph("VERA", styles["brand"]),
+        Paragraph("KARA", styles["brand"]),
         Paragraph(
-            "VEGETATION &amp; ENVIRONMENTAL RECONNAISSANCE AGENT",
+            "AI-POWERED GEOSPATIAL ENVIRONMENTAL RECONNAISSANCE",
             styles["tagline"],
         ),
         Paragraph(_safe_text(title), styles["title"]),
@@ -402,7 +402,7 @@ def generate_inspection_report(
     story.append(
         Paragraph(
             "Indicator means, comparison values, vegetation-change statistics, and "
-            "land-cover areas are retrieved at report-generation time from VERA's "
+            "land-cover areas are retrieved at report-generation time from KARA's "
             "existing Rasterio-based services. Raster nodata and invalid pixels are "
             "excluded. Differences are calculated as 2025 minus 2024; percentage "
             "differences use the absolute 2024 mean as the denominator and are "
@@ -435,7 +435,7 @@ def generate_inspection_report(
     )
     story.append(
         Paragraph(
-            "This PDF is generated on demand and is not stored by VERA.",
+            "This PDF is generated on demand and is not stored by KARA.",
             styles["small"],
         )
     )
@@ -448,8 +448,8 @@ def generate_inspection_report(
         leftMargin=_MARGIN,
         topMargin=17 * mm,
         bottomMargin=20 * mm,
-        title=f"VERA Inspection Report - {title}",
-        author="VERA",
+        title=f"KARA Inspection Report - {title}",
+        author="KARA",
     )
     document.build(
         story,

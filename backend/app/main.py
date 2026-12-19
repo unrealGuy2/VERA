@@ -13,7 +13,7 @@ docs_enabled = os.getenv("VERA_API_DOCS", "true").strip().lower() in {
 }
 
 app = FastAPI(
-    title="VERA API",
+    title="KARA API",
     docs_url="/docs" if docs_enabled else None,
     redoc_url="/redoc" if docs_enabled else None,
     openapi_url="/openapi.json" if docs_enabled else None,

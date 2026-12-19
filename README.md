@@ -1,6 +1,6 @@
-# VERA
+# KARA
 
-Vegetation & Environmental Reconnaissance Agent
+KARA — AI-Powered Geospatial Environmental Reconnaissance
 
 ## Prerequisites
 
@@ -55,14 +55,14 @@ Set `DEEPSEEK_API_KEY` in `backend/.env` before starting the API. You may set
 agent disables DeepSeek thinking mode for its tool-call cycle so the initial
 required geospatial function call remains supported.
 The agent calls the existing raster analysis services before producing
-findings. Requests and results are not persisted by VERA.
+findings. Requests and results are not persisted by KARA.
 
 ## Inspection PDF reports
 
 After an inspection completes, use **Download PDF report** in the inspection
 workspace. The backend exposes `POST /api/inspections/report`, which generates
 the PDF in memory using fresh measurements from the existing raster services.
-Reports are not stored by VERA.
+Reports are not stored by KARA.
 
 ## Geospatial data
 
