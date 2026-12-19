@@ -189,6 +189,11 @@ function formatSignedPercent(value: number | null | undefined): string {
   return `${value > 0 ? "+" : ""}${value.toFixed(1)}%`;
 }
 
+function ndviPosition(value: number | null | undefined): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  return `${((Math.min(1, Math.max(-1, value)) + 1) / 2) * 100}%`;
+}
+
 function metadataSummary(metadata: RasterMetadata): string {
   const bandNames = metadata.band_descriptions.filter(Boolean).join(", ");
   return `${metadata.width} × ${metadata.height} · ${metadata.crs ?? "CRS unavailable"} · ${bandNames || `${metadata.band_count} band(s)`}`;
@@ -272,6 +277,7 @@ export function GeospatialDataPanel({
     <section
       aria-labelledby="raster-analysis-title"
       className="panel geospatial-data-panel"
+      id="analysis"
     >
       <div className="panel-header">
         <div className="panel-title-wrap">
@@ -464,6 +470,58 @@ export function GeospatialDataPanel({
             </p>
           </section>
         </div>
+
+        <figure
+          aria-labelledby="ndvi-profile-title"
+          className="analysis-block ndvi-comparison"
+        >
+          <figcaption className="analysis-block-heading">
+            <h3 id="ndvi-profile-title">Mean NDVI · measured values</h3>
+            <span>Normalized scale · −1 to +1</span>
+          </figcaption>
+          <div className="ndvi-plot">
+            {[
+              {
+                year: "2024",
+                value: resources.vegetation2024.data?.mean_ndvi,
+              },
+              {
+                year: "2025",
+                value: resources.vegetation2025.data?.mean_ndvi,
+              },
+            ].map(({ year, value }) => {
+              const position = ndviPosition(value);
+
+              return (
+                <div className="ndvi-plot-row" key={year}>
+                  <span>{year}</span>
+                  <div
+                    aria-hidden="true"
+                    className="ndvi-track"
+                  >
+                    <span className="ndvi-zero-line" />
+                    {position && (
+                      <span
+                        className="ndvi-marker"
+                        style={{ left: position }}
+                      />
+                    )}
+                  </div>
+                  <strong>{formatNumber(value)}</strong>
+                </div>
+              );
+            })}
+            <div aria-hidden="true" className="ndvi-axis">
+              <span>−1</span>
+              <span>0</span>
+              <span>+1</span>
+            </div>
+          </div>
+          <p className="ndvi-caption">
+            Markers reflect the mean values returned by the raster analysis;
+            unavailable measurements are left unplotted.
+          </p>
+        </figure>
 
         <section aria-labelledby="landcover-title" className="analysis-block landcover-block">
           <div className="analysis-block-heading">

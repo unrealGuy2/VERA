@@ -79,6 +79,13 @@ Run backend tests from `backend/`:
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
+## Earth visualization
+
+The interactive globe uses locally served Earth surface, relief, specular, and
+cloud textures from the [official Three.js planet examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets).
+The globe's Plateau marker denotes an approximate study center, not an
+authoritative boundary.
+
 ## Temporary hackathon deployment
 
 Render Free has an ephemeral filesystem. Before Uvicorn starts, the native

@@ -1,32 +1,19 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   GeospatialDataPanel,
   type RasterBounds,
 } from "./geospatial-data-panel";
+import { EarthGlobe } from "./earth-globe";
 
 const StudyAreaMap = dynamic(() => import("./study-area-map"), {
   ssr: false,
-  loading: () => <div className="map-loading">Preparing study area map...</div>,
+  loading: () => <div className="map-loading">Preparing the study map…</div>,
 });
 
-type IconName =
-  | "overview"
-  | "inspections"
-  | "analysis"
-  | "reports"
-  | "settings"
-  | "location"
-  | "calendar"
-  | "layers"
-  | "send"
-  | "download"
-  | "info"
-  | "activity"
-  | "chevron";
-
+type IconName = "chevron" | "download" | "info" | "send";
 type AgentStatus = "idle" | "running" | "complete" | "error";
 
 type InspectionAgentResult = {
@@ -45,22 +32,10 @@ type CompletedInspectionContext = {
 
 function Icon({ name }: { name: IconName }) {
   const paths: Record<IconName, string> = {
-    overview: "M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z",
-    inspections: "M8 3h8l4 4v14H4V3h4zm0 0v5h8V3M8 13h8M8 17h5",
-    analysis: "M3 19V5m0 14h18M6 15l4-4 3 2 6-7",
-    reports: "M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm8 1v5h5M8 13h8M8 17h8",
-    settings:
-      "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm0-6v2m0 15v2m9-9h-2M5 12H3m15.36-6.36-1.42 1.42M7.06 16.94l-1.42 1.42m12.72 0-1.42-1.42M7.06 7.06 5.64 5.64",
-    location:
-      "M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0zm-5 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z",
-    calendar:
-      "M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14H4V6a1 1 0 0 1 1-1zM8 13h3m-3 4h3m3-4h2",
-    layers: "m12 3 9 5-9 5-9-5 9-5zm-9 9 9 5 9-5M3 16l9 5 9-5",
-    send: "m22 2-7 20-4-9-9-4 20-7zM22 2 11 13",
+    chevron: "m9 18 6-6-6-6",
     download: "M12 3v12m0 0 4-4m-4 4-4-4m-5 7v3h18v-3",
     info: "M12 11v6m0-10h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z",
-    activity: "M3 12h4l3-8 4 16 3-8h4",
-    chevron: "m9 18 6-6-6-6",
+    send: "m22 2-7 20-4-9-9-4 20-7zM22 2 11 13",
   };
 
   return (
@@ -78,33 +53,9 @@ function Icon({ name }: { name: IconName }) {
   );
 }
 
-const navItems: {
-  id: string;
-  label: string;
-  icon: IconName;
-  target?: string;
-}[] = [
-  { id: "overview", label: "Overview", icon: "overview", target: "#overview" },
-  {
-    id: "inspections",
-    label: "Inspections",
-    icon: "inspections",
-    target: "#inspection",
-  },
-  {
-    id: "analysis",
-    label: "Geospatial Analysis",
-    icon: "analysis",
-    target: "#geospatial",
-  },
-  { id: "reports", label: "Reports", icon: "reports" },
-  { id: "settings", label: "Settings", icon: "settings" },
-];
-
 export function VeraDashboard() {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  const [activeNav, setActiveNav] = useState("overview");
+  const journeyRef = useRef<HTMLElement | null>(null);
+  const [activeScene, setActiveScene] = useState(0);
   const [rasterBounds, setRasterBounds] = useState<RasterBounds | null>(null);
   const [inspectionTitle, setInspectionTitle] = useState("");
   const [inspectionRequest, setInspectionRequest] = useState("");
@@ -118,6 +69,38 @@ export function VeraDashboard() {
   );
   const [completedInspectionContext, setCompletedInspectionContext] =
     useState<CompletedInspectionContext | null>(null);
+
+  useEffect(() => {
+    let frame = 0;
+
+    function updateScene() {
+      frame = 0;
+      const journey = journeyRef.current;
+      if (!journey) return;
+
+      const bounds = journey.getBoundingClientRect();
+      const travel = Math.max(1, bounds.height - window.innerHeight);
+      const progress = Math.min(1, Math.max(0, -bounds.top / travel));
+      journey.style.setProperty("--journey-progress", `${progress * 100}%`);
+      const scene = Math.min(3, Math.floor(progress * 4));
+      setActiveScene((current) => (current === scene ? current : scene));
+    }
+
+    function scheduleSceneUpdate() {
+      if (frame) return;
+      frame = window.requestAnimationFrame(updateScene);
+    }
+
+    window.addEventListener("scroll", scheduleSceneUpdate, { passive: true });
+    window.addEventListener("resize", scheduleSceneUpdate);
+    scheduleSceneUpdate();
+
+    return () => {
+      window.removeEventListener("scroll", scheduleSceneUpdate);
+      window.removeEventListener("resize", scheduleSceneUpdate);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   async function handleInspectionSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,10 +123,7 @@ export function VeraDashboard() {
       const response = await fetch("/api/inspections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          request,
-        }),
+        body: JSON.stringify({ title, request }),
       });
       const payload = (await response.json()) as
         | InspectionAgentResult
@@ -233,415 +213,357 @@ export function VeraDashboard() {
     }
   }
 
-  function navigateTo(itemId: string) {
-    setActiveNav(itemId);
-    setMobileNavOpen(false);
-  }
+  const scenes = [
+    <div className="scene-copy scene-copy-hero" key="hero">
+      <p className="scene-kicker">Earth observation · environmental intelligence</p>
+      <h1>
+        The land
+        <br />
+        <em>is never still.</em>
+      </h1>
+      <p className="scene-description">
+        Read the living surface through satellite observation and evidence-led
+        reconnaissance.
+      </p>
+      <div className="hero-actions">
+        <a className="action-primary" href="#inspection" tabIndex={activeScene === 0 ? 0 : -1}>
+          Begin reconnaissance
+          <Icon name="chevron" />
+        </a>
+        <a className="action-secondary" href="#geospatial" tabIndex={activeScene === 0 ? 0 : -1}>
+          Explore the study area
+        </a>
+      </div>
+    </div>,
+    <div className="scene-copy scene-copy-approach" key="approach">
+      <p className="scene-kicker">Surface approach / 01</p>
+      <h2>
+        Every pixel
+        <br />
+        <em>holds a signal.</em>
+      </h2>
+      <p className="scene-description">
+        Satellite observations reveal patterns across a changing landscape.
+      </p>
+      <div className="scene-coordinate">
+        <span>Approximate study focus</span>
+        <strong>09° 46′ N · 08° 52′ E</strong>
+      </div>
+    </div>,
+    <div className="scene-copy scene-copy-study" key="study">
+      <p className="scene-kicker">Plateau State · Nigeria</p>
+      <h2>
+        A closer look
+        <br />
+        <em>at the surface.</em>
+      </h2>
+      <p className="scene-description">
+        Du, Jos South. The marker identifies an approximate study center, not an
+        authoritative boundary.
+      </p>
+    </div>,
+    <div className="scene-copy scene-copy-arrival" key="arrival">
+      <p className="scene-kicker">From orbit to evidence</p>
+      <h2>
+        Observe.
+        <br />
+        <em>Then investigate.</em>
+      </h2>
+      <p className="scene-description">
+        Move from planetary context to measured vegetation indicators and
+        AI-assisted reconnaissance.
+      </p>
+      <a className="action-primary" href="#geospatial" tabIndex={activeScene === 3 ? 0 : -1}>
+        Open the field workspace
+        <Icon name="chevron" />
+      </a>
+      <p className="scene-data-note">
+        Sentinel-2 observations · measured indicators · geospatial tools
+      </p>
+    </div>,
+  ];
 
   return (
-    <div
-      className={`app-shell${sidebarCollapsed ? " sidebar-is-collapsed" : ""}${mobileNavOpen ? " mobile-nav-open" : ""}`}
-    >
-      {mobileNavOpen && (
-        <button
-          aria-label="Close navigation"
-          className="mobile-backdrop"
-          onClick={() => setMobileNavOpen(false)}
-          type="button"
-        />
-      )}
-
-      <aside aria-label="Main sidebar" className="sidebar">
-        <div className="sidebar-header">
-          <div aria-hidden="true" className="vera-mark">
-            <svg fill="none" viewBox="0 0 24 24">
-              <path
-                d="M19.5 4.5c-7.1.1-12.6 2.4-14.4 7.1-1.2 3.1.5 6.4 3.7 6.4 5.7 0 8.5-6.8 10.7-13.5ZM5 20c1.8-4.1 5.2-6.7 10.1-8.5"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="1.6"
-              />
-            </svg>
-          </div>
-          <div className="brand-lockup">
-            <div className="brand-name">VERA</div>
-            <div className="brand-subtitle">Environmental reconnaissance</div>
-          </div>
-          <button
-            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="sidebar-toggle"
-            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
-            type="button"
-          >
-            <svg
-              aria-hidden="true"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="1.8"
-              viewBox="0 0 24 24"
-            >
-              <path d="m14 6-6 6 6 6" />
-            </svg>
-          </button>
-        </div>
-
-        <div className="sidebar-section-label">Workspace</div>
-        <nav aria-label="Workspace navigation" className="side-nav">
-          {navItems.map((item) =>
-            item.target ? (
-              <a
-                aria-current={activeNav === item.id ? "page" : undefined}
-                aria-label={item.label}
-                className={`nav-link${activeNav === item.id ? " is-active" : ""}`}
-                href={item.target}
-                key={item.id}
-                onClick={() => navigateTo(item.id)}
-                title={item.label}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-              </a>
-            ) : (
-              <div
-                aria-disabled="true"
-                className="nav-disabled"
-                key={item.id}
-                title={`${item.label} is not available yet`}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-                <em>Later</em>
-              </div>
-            ),
-          )}
+    <div className="app-shell">
+      <header className="topbar">
+        <a aria-label="VERA overview" className="brand-lockup" href="#overview">
+          <span aria-hidden="true" className="brand-mark">V</span>
+          <span className="brand-name">VERA</span>
+        </a>
+        <nav aria-label="Main navigation" className="top-navigation">
+          <a href="#overview">Overview</a>
+          <a href="#geospatial">Field workspace</a>
+          <a href="#analysis">Measured evidence</a>
         </nav>
+      </header>
 
-        <div className="sidebar-footer">
-          <div className="study-location">
-            <Icon name="location" />
-            <div className="location-copy">
-              <div className="location-title">Current study area</div>
-              <div className="location-detail">Du · Jos South, Nigeria</div>
+      <main>
+        <section
+          aria-label="Scroll-driven Earth observation journey"
+          className="earth-journey"
+          id="overview"
+          ref={journeyRef}
+        >
+          <div className="journey-sticky">
+            <div aria-hidden="true" className="journey-graticule" />
+            <EarthGlobe journeyRef={journeyRef} />
+            <div className="journey-topline">
+              <span>VERA / Earth observatory</span>
+            </div>
+            <div className="journey-scenes">
+              {scenes.map((scene, index) => (
+                <article
+                  aria-hidden={activeScene !== index}
+                  className={`journey-scene${activeScene === index ? " is-active" : ""}`}
+                  inert={activeScene !== index}
+                  key={index}
+                >
+                  {scene}
+                </article>
+              ))}
+            </div>
+            {activeScene === 2 && (
+              <div aria-hidden="true" className="study-marker-label">
+                <span>Approximate study center</span>
+              </div>
+            )}
+            <div aria-hidden="true" className="journey-progress">
+              <span className="journey-progress-count">
+                0{activeScene + 1} <span>/ 04</span>
+              </span>
+              <span className="journey-progress-track">
+                <span />
+              </span>
+              <span className="journey-progress-hint">
+                {activeScene === 0 ? "Scroll to approach" : "Continue the journey"}
+                <span>↓</span>
+              </span>
             </div>
           </div>
-        </div>
-      </aside>
+        </section>
 
-      <div className="workspace">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button
-              aria-label="Open navigation"
-              className="mobile-menu-button"
-              onClick={() => setMobileNavOpen(true)}
-              type="button"
-            >
-              <svg
-                aria-hidden="true"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeWidth="1.7"
-                viewBox="0 0 24 24"
-              >
-                <path d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-            <div aria-label="Current project and study area" className="crumb">
-              <span>VERA</span>
-              <Icon name="chevron" />
-              <strong className="crumb-current">Du, Jos South</strong>
-            </div>
+        <section
+          aria-labelledby="workspace-title"
+          className="field-workspace"
+          id="geospatial"
+        >
+          <div className="section-heading">
+            <p className="section-kicker">Field workspace / Du, Jos South</p>
+            <h2 id="workspace-title">
+              The landscape,
+              <br />
+              <em>in context.</em>
+            </h2>
+            <p>
+              Explore the study focus, then ask VERA to investigate the
+              available geospatial evidence.
+            </p>
           </div>
-          <div className="topbar-right">
-            <div className="period-indicator">
-              <Icon name="calendar" />
-              <span>Study period</span>
-              <strong>2024–2025</strong>
-            </div>
-            <div aria-hidden="true" className="topbar-divider" />
-            <div className="project-code">PLATEAU · NG</div>
-          </div>
-        </header>
 
-        <main className="main-content" id="overview">
-          <section aria-labelledby="overview-title" className="page-heading">
-            <div>
-              <p className="eyebrow">Environmental intelligence · Plateau State</p>
-              <h1 id="overview-title">Study overview</h1>
-              <p>
-                Vegetation inspection workspace for Du, Jos South, Nigeria.
-              </p>
-            </div>
-            <div className="inspection-status">
-              <span aria-hidden="true" className="status-dot" />
-              No inspection recorded
-            </div>
-          </section>
-
-          <section aria-label="Study overview" className="overview-grid">
-            <article className="overview-card">
-              <div className="card-label">
-                <Icon name="location" />
-                Inspection area
-              </div>
-              <div className="card-value">Du, Jos South</div>
-              <div className="card-subvalue">Plateau State, Nigeria</div>
-            </article>
-            <article className="overview-card">
-              <div className="card-label">
-                <Icon name="calendar" />
-                Study period
-              </div>
-              <div className="card-value">2024–2025</div>
-              <div className="card-subvalue">Comparison window</div>
-            </article>
-            <article className="overview-card">
-              <div className="card-label">
-                <Icon name="analysis" />
-                Vegetation indicators
-              </div>
-              <div aria-label="NDVI, NDMI, SAVI available" className="indicator-list">
-                <span className="indicator-chip">NDVI</span>
-                <span className="indicator-chip">NDMI</span>
-                <span className="indicator-chip">SAVI</span>
-              </div>
-            </article>
-            <article className="overview-card">
-              <div className="card-label">
-                <Icon name="activity" />
-                Latest inspection
-              </div>
-              <div className="card-value is-empty">No inspection recorded</div>
-              <div className="card-subvalue">No inspection results to display</div>
-            </article>
-          </section>
-
-          <GeospatialDataPanel onRasterBoundsChange={setRasterBounds} />
-
-          <div className="workspaces-grid">
+          <div className="workspace-grid">
             <section
               aria-labelledby="map-title"
-              className="panel map-panel"
-              id="geospatial"
+              className="map-panel"
             >
-              <div className="panel-header">
-                <div className="panel-title-wrap">
-                  <h2 className="panel-title" id="map-title">
-                    Geospatial workspace
-                  </h2>
-                  <div className="panel-subtitle">
-                    Raster footprint · extent shown for orientation only
-                  </div>
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-index">01 / Study area</p>
+                  <h3 id="map-title">Study-area map</h3>
                 </div>
-                <div className="map-header-meta">
-                  <div className="map-reference-label">
-                    <span />
-                    Raster extent
-                  </div>
-                </div>
+                <span className="study-state">Plateau State, Nigeria</span>
               </div>
               <StudyAreaMap rasterBounds={rasterBounds} />
             </section>
 
             <section
               aria-labelledby="inspection-title"
-              className="panel inspection-panel"
+              className="inspection-panel"
               id="inspection"
             >
-              <div className="panel-header">
-                <div className="inspection-heading-mark">
-                  <Icon name="inspections" />
+              <div className="panel-heading">
+                <div>
+                  <p className="panel-index">02 / AI reconnaissance</p>
+                  <h3 id="inspection-title">Ask VERA</h3>
                 </div>
-                <div className="panel-title-wrap">
-                  <h2 className="panel-title" id="inspection-title">
-                    Inspection workspace
-                  </h2>
-                  <div className="panel-subtitle">Prepare an inspection request</div>
-                </div>
+                <span className="agent-status">
+                  <span
+                    className={`status-dot${agentStatus === "running" ? " is-running" : agentStatus === "error" ? " is-error" : agentStatus === "complete" ? " is-complete" : ""}`}
+                  />
+                  {agentStatus === "running"
+                    ? "Working"
+                    : agentStatus === "complete"
+                      ? "Complete"
+                      : agentStatus === "error"
+                        ? "Needs attention"
+                        : "Ready"}
+                </span>
               </div>
+              <p className="inspection-intro">
+                Describe the environmental question you want to examine.
+              </p>
 
-              <div className="inspection-panel-content">
-                <div aria-label="Inspection context" className="inspection-summary">
-                  <div className="summary-row">
-                    <span>Study area</span>
-                    <strong>Du, Jos South</strong>
-                  </div>
-                  <div className="summary-row">
-                    <span>Observation period</span>
-                    <strong>2024–2025</strong>
-                  </div>
-                </div>
-
-                <form onSubmit={handleInspectionSubmit}>
-                  <div className="form-field">
-                    <label className="field-label" htmlFor="inspection-name">
-                      Inspection title
-                    </label>
-                    <input
-                      className="inspection-input"
-                      disabled={agentStatus === "running"}
-                      id="inspection-name"
-                      onChange={(event) => {
-                        setInspectionTitle(event.target.value);
-                        setRequestFeedback("");
-                      }}
-                      placeholder="e.g. Ridge-line vegetation review"
-                      value={inspectionTitle}
-                    />
-                  </div>
-
-                  <div className="form-field">
-                    <label className="field-label" htmlFor="inspection-request">
-                      Inspection request
-                    </label>
-                    <textarea
-                      aria-describedby="inspection-hint"
-                      className="inspection-textarea"
-                      disabled={agentStatus === "running"}
-                      id="inspection-request"
-                      onChange={(event) => {
-                        setInspectionRequest(event.target.value);
-                        setRequestFeedback("");
-                      }}
-                      placeholder="Describe the area or environmental change you want to inspect..."
-                      value={inspectionRequest}
-                    />
-                    <p className="inspection-hint" id="inspection-hint">
-                      Use natural language to describe what you want reviewed.
-                    </p>
-                  </div>
-
-                  <button
-                    className="inspection-submit"
+              <form className="inspection-form" onSubmit={handleInspectionSubmit}>
+                <div className="form-field">
+                  <label className="field-label" htmlFor="inspection-name">
+                    Inspection title
+                  </label>
+                  <input
+                    className="inspection-input"
                     disabled={agentStatus === "running"}
-                    type="submit"
-                  >
-                    <Icon name="send" />
-                    {agentStatus === "running" ? "Analyzing..." : "Initiate inspection"}
-                  </button>
-                  {requestFeedback && (
-                    <p aria-live="polite" className="request-feedback" role="status">
-                      {requestFeedback}
-                    </p>
-                  )}
-                </form>
-
-                {agentStatus === "running" && (
-                  <div
-                    aria-live="polite"
-                    className="agent-progress"
-                    role="status"
-                  >
-                    <span aria-hidden="true" className="agent-spinner" />
-                    <div>
-                      <strong>Inspection in progress</strong>
-                      <p>
-                        Calling geospatial data tools and preparing an
-                        evidence-based summary. The request and measurements
-                        are sent to DeepSeek and are not saved by VERA.
-                      </p>
-                    </div>
-                  </div>
-                )}
-
-                {agentStatus === "error" && (
-                  <div className="agent-error" role="alert">
-                    <strong>Inspection could not be completed</strong>
-                    <p>{agentError}</p>
-                  </div>
-                )}
-
-                {agentStatus === "complete" && agentResult && (
-                  <section
-                    aria-label="Inspection findings"
-                    className="agent-result"
-                  >
-                    <div className="agent-result-heading">
-                      <strong>Evidence-based findings</strong>
-                      <span>
-                        {agentResult.tools_used.length} data tool
-                        {agentResult.tools_used.length === 1 ? "" : "s"} called
-                      </span>
-                    </div>
-                    <ul aria-label="Geospatial tools used" className="agent-tool-list">
-                      {agentResult.tools_used.map((tool, index) => (
-                        <li key={`${tool.name}-${index}`}>
-                          <span
-                            aria-hidden="true"
-                            className={
-                              tool.available
-                                ? "agent-tool-indicator"
-                                : "agent-tool-indicator is-unavailable"
-                            }
-                          />
-                          {tool.label}
-                          {!tool.available && " · unavailable"}
-                        </li>
-                      ))}
-                    </ul>
-                    <div className="agent-response-body">
-                      {agentResult.response}
-                    </div>
-                    <div className="report-actions">
-                      <button
-                        className="report-download"
-                        disabled={reportStatus === "loading"}
-                        onClick={() => void handleDownloadReport()}
-                        type="button"
-                      >
-                        <Icon name="download" />
-                        {reportStatus === "loading"
-                          ? "Generating PDF..."
-                          : "Download PDF report"}
-                      </button>
-                      {reportError && (
-                        <p aria-live="polite" className="report-error" role="alert">
-                          {reportError}
-                        </p>
-                      )}
-                    </div>
-                  </section>
-                )}
-
-                <div className="inspection-disclaimer">
-                  <Icon name="info" />
-                  Findings use available raster data. Requests are sent to
-                  DeepSeek and are not saved as inspection records.
+                    id="inspection-name"
+                    onChange={(event) => {
+                      setInspectionTitle(event.target.value);
+                      setRequestFeedback("");
+                    }}
+                    placeholder="e.g. Ridge-line vegetation review"
+                    value={inspectionTitle}
+                  />
                 </div>
-              </div>
+
+                <div className="form-field">
+                  <label className="field-label" htmlFor="inspection-request">
+                    What should VERA inspect?
+                  </label>
+                  <textarea
+                    aria-describedby="inspection-hint"
+                    className="inspection-textarea"
+                    disabled={agentStatus === "running"}
+                    id="inspection-request"
+                    onChange={(event) => {
+                      setInspectionRequest(event.target.value);
+                      setRequestFeedback("");
+                    }}
+                    placeholder="Describe an area, vegetation change, or environmental signal…"
+                    value={inspectionRequest}
+                  />
+                  <p className="inspection-hint" id="inspection-hint">
+                    VERA retrieves available raster measurements before
+                    producing its interpretation.
+                  </p>
+                </div>
+
+                <button
+                  className="inspection-submit"
+                  disabled={agentStatus === "running"}
+                  type="submit"
+                >
+                  <span>
+                    <Icon name="send" />
+                    {agentStatus === "running"
+                      ? "Investigating…"
+                      : "Begin inspection"}
+                  </span>
+                  <Icon name="chevron" />
+                </button>
+                {requestFeedback && (
+                  <p aria-live="polite" className="request-feedback" role="status">
+                    {requestFeedback}
+                  </p>
+                )}
+              </form>
+
+              {agentStatus === "running" && (
+                <div aria-live="polite" className="agent-progress" role="status">
+                  <span aria-hidden="true" className="agent-spinner" />
+                  <div>
+                    <strong>Retrieving geospatial evidence</strong>
+                    <p>
+                      VERA is calling the available analysis tools. Their
+                      results will appear with the completed interpretation.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {agentStatus === "error" && (
+                <div className="agent-error" role="alert">
+                  <strong>Inspection could not be completed</strong>
+                  <p>{agentError}</p>
+                </div>
+              )}
+
+              <p className="inspection-disclaimer">
+                <Icon name="info" />
+                Requests are sent to DeepSeek and are not saved by VERA.
+              </p>
             </section>
           </div>
+        </section>
 
+        {agentStatus === "complete" && agentResult && (
           <section
-            aria-labelledby="activity-title"
-            className="panel activity-panel"
+            aria-labelledby="results-title"
+            className="results-section"
+            id="results"
           >
-            <div className="panel-header">
-              <div className="panel-title-wrap">
-                <h2 className="panel-title" id="activity-title">
-                  Recent inspection activity
-                </h2>
-                <div className="panel-subtitle">
-                  Inspection records for the current study area
-                </div>
-              </div>
+            <div className="results-heading">
+              <p className="section-kicker">Inspection result / evidence record</p>
+              <h2 id="results-title">
+                {completedInspectionContext?.title ?? "Inspection findings"}
+              </h2>
+              {completedInspectionContext && (
+                <p className="request-quote">
+                  “{completedInspectionContext.request}”
+                </p>
+              )}
             </div>
-            <div className="activity-empty">
-              <div className="activity-empty-icon">
-                <Icon name="activity" />
-              </div>
-              <div>
-                <strong>No inspection activity yet</strong>
-                <p>Completed inspections will appear here when available.</p>
-              </div>
+
+            <div className="results-grid">
+              <section aria-labelledby="tools-title" className="tool-ledger">
+                <p className="panel-index">Measured first</p>
+                <h3 id="tools-title">Geospatial activities</h3>
+                <p>
+                  These are the data tools returned by the inspection service.
+                </p>
+                <ul aria-label="Geospatial tools used" className="agent-tool-list">
+                  {agentResult.tools_used.map((tool, index) => (
+                    <li key={`${tool.name}-${index}`}>
+                      <span
+                        aria-hidden="true"
+                        className={`agent-tool-indicator${tool.available ? " is-available" : " is-unavailable"}`}
+                      />
+                      <span>{tool.label}</span>
+                      {!tool.available && <small>Unavailable</small>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section aria-labelledby="interpretation-title" className="agent-interpretation">
+                <p className="panel-index">AI interpretation</p>
+                <h3 id="interpretation-title">Findings</h3>
+                <div className="agent-response-body">{agentResult.response}</div>
+                <div className="report-actions">
+                  <button
+                    className="report-download"
+                    disabled={reportStatus === "loading"}
+                    onClick={() => void handleDownloadReport()}
+                    type="button"
+                  >
+                    <Icon name="download" />
+                    {reportStatus === "loading"
+                      ? "Generating PDF…"
+                      : "Download PDF report"}
+                  </button>
+                  {reportError && (
+                    <p aria-live="polite" className="report-error" role="alert">
+                      {reportError}
+                    </p>
+                  )}
+                </div>
+              </section>
             </div>
           </section>
-        </main>
-      </div>
+        )}
+
+        <GeospatialDataPanel onRasterBoundsChange={setRasterBounds} />
+      </main>
+
+      <footer className="site-footer">
+        <a className="footer-brand" href="#overview">VERA</a>
+        <p>Vegetation &amp; Environmental Reconnaissance Agent</p>
+        <span>Study focus and map outline are approximate.</span>
+      </footer>
     </div>
   );
 }
