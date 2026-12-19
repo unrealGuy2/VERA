@@ -33,6 +33,7 @@ class InspectionReportRequest(BaseModel):
 
 
 @router.post("")
+@router.post("/")
 def create_inspection(payload: InspectionRequest) -> dict:
     try:
         return inspection_agent.run_inspection(payload.title, payload.request)
