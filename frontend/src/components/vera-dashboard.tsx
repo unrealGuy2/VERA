@@ -32,6 +32,17 @@ const journeyLocations = [
   "Plateau",
 ] as const;
 
+// The geospatial tools VERA may call. Labels mirror the backend's TOOL_LABELS.
+// This is capability metadata only: which tools actually ran is reported by the
+// API when the inspection finishes, so the loading state never claims otherwise.
+const availableTools = [
+  "2024 vegetation statistics",
+  "2025 vegetation statistics",
+  "2024–2025 vegetation comparison",
+  "2021 land-cover statistics",
+  "NDVI change statistics",
+] as const;
+
 type CompletedInspectionContext = {
   title: string;
   request: string;
@@ -76,6 +87,79 @@ export function VeraDashboard() {
   );
   const [completedInspectionContext, setCompletedInspectionContext] =
     useState<CompletedInspectionContext | null>(null);
+  const [pendingInspection, setPendingInspection] =
+    useState<CompletedInspectionContext | null>(null);
+  const [startedAt, setStartedAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const [resultsAhead, setResultsAhead] = useState(false);
+  const resultsRef = useRef<HTMLElement | null>(null);
+  const resultsHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const scrolledResultRef = useRef<InspectionAgentResult | null>(null);
+
+  // Real elapsed time while a request is in flight (no simulated progress).
+  useEffect(() => {
+    if (agentStatus !== "running") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [agentStatus]);
+
+  // Bring a freshly completed report into view once, smoothly, and move focus
+  // to its heading so keyboard and screen-reader users land there too.
+  useEffect(() => {
+    if (agentStatus !== "complete" || !agentResult) return;
+    if (scrolledResultRef.current === agentResult) return;
+    scrolledResultRef.current = agentResult;
+
+    const frame = window.requestAnimationFrame(() => {
+      const section = resultsRef.current;
+      if (!section) return;
+      const reduceMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      ).matches;
+      section.scrollIntoView({
+        behavior: reduceMotion ? "auto" : "smooth",
+        block: "start",
+      });
+      resultsHeadingRef.current?.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [agentStatus, agentResult]);
+
+  // Track whether the results are still below the viewport, for the floating
+  // "View reconnaissance results" prompt.
+  const hasResults = agentStatus === "complete" && Boolean(agentResult);
+  useEffect(() => {
+    const section = resultsRef.current;
+    if (!hasResults || !section) return;
+
+    // The bottom margin means a sliver of the section at the very bottom edge of
+    // the screen does not count as "visible", so the prompt stays until the
+    // report heading is genuinely on screen.
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setResultsAhead(
+          !entry.isIntersecting && entry.boundingClientRect.top > 0,
+        );
+      },
+      { rootMargin: "0px 0px -30% 0px" },
+    );
+    observer.observe(section);
+    return () => {
+      observer.disconnect();
+      setResultsAhead(false);
+    };
+  }, [hasResults]);
+
+  function scrollToResults() {
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    resultsRef.current?.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
+    resultsHeadingRef.current?.focus({ preventScroll: true });
+  }
 
   useEffect(() => {
     let frame = 0;
@@ -124,6 +208,11 @@ export function VeraDashboard() {
     setReportError("");
     setAgentResult(null);
     setCompletedInspectionContext(null);
+    scrolledResultRef.current = null;
+    setPendingInspection({ title, request });
+    const submittedAt = Date.now();
+    setStartedAt(submittedAt);
+    setNow(submittedAt);
     setAgentStatus("running");
 
     try {
@@ -487,11 +576,29 @@ export function VeraDashboard() {
               {agentStatus === "running" && (
                 <div aria-live="polite" className="agent-progress" role="status">
                   <span aria-hidden="true" className="agent-spinner" />
-                  <div>
-                    <strong>Retrieving geospatial evidence</strong>
+                  <div className="agent-progress-body">
+                    <strong>Request received. VERA is investigating.</strong>
+                    {pendingInspection && (
+                      <p className="agent-progress-request">
+                        “{pendingInspection.request}”
+                      </p>
+                    )}
                     <p>
-                      VERA is calling the available analysis tools. Their
-                      results will appear with the completed interpretation.
+                      VERA is choosing which geospatial tools to run and
+                      reading the measured evidence before it writes its
+                      interpretation. Which tools were used will be listed
+                      with the report.
+                    </p>
+                    <ul
+                      aria-label="Geospatial tools VERA can use"
+                      className="agent-progress-tools"
+                    >
+                      {availableTools.map((tool) => (
+                        <li key={tool}>{tool}</li>
+                      ))}
+                    </ul>
+                    <p className="agent-progress-elapsed">
+                      Elapsed {Math.max(0, Math.floor((now - startedAt) / 1000))}s
                     </p>
                   </div>
                 </div>
@@ -517,12 +624,25 @@ export function VeraDashboard() {
             aria-labelledby="results-title"
             className="results-section"
             id="results"
+            ref={resultsRef}
           >
-            <div className="results-heading">
-              <p className="section-kicker">Inspection result / evidence record</p>
-              <h2 id="results-title">
-                {completedInspectionContext?.title ?? "Inspection findings"}
+            <div className="results-banner">
+              <p className="section-kicker">
+                Analysis complete / evidence record
+              </p>
+              <h2 id="results-title" ref={resultsHeadingRef} tabIndex={-1}>
+                Your reconnaissance report
               </h2>
+              <p className="results-banner-note">
+                Analysis complete. Your environmental findings are ready.
+              </p>
+            </div>
+
+            <div className="results-heading">
+              <p className="panel-index">Inspection</p>
+              <h3 className="results-inspection-title">
+                {completedInspectionContext?.title ?? "Inspection findings"}
+              </h3>
               {completedInspectionContext && (
                 <p className="request-quote">
                   “{completedInspectionContext.request}”
@@ -600,6 +720,27 @@ export function VeraDashboard() {
         )}
 
         <GeospatialDataPanel onRasterBoundsChange={setRasterBounds} />
+
+        {hasResults && resultsAhead && (
+          <button
+            className="results-jump"
+            onClick={scrollToResults}
+            type="button"
+          >
+            View reconnaissance results
+            <svg
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth="1.6"
+              viewBox="0 0 24 24"
+            >
+              <path d="M12 5v14m0 0 6-6m-6 6-6-6" />
+            </svg>
+          </button>
+        )}
       </main>
 
       <footer className="site-footer">

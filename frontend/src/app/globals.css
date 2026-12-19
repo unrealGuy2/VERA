@@ -382,8 +382,7 @@ a {
 
 .scene-copy h1,
 .scene-copy h2,
-.section-heading h2,
-.results-heading h2 {
+.section-heading h2 {
   margin: 27px 0 22px;
   color: #f3f1e9;
   font-family: var(--display-font);
@@ -1151,9 +1150,11 @@ a {
   background:
     radial-gradient(ellipse at 90% 15%, rgba(55, 82, 67, 0.12), transparent 38%),
     #080c10;
-  scroll-margin-top: 76px;
+  /* html already supplies scroll-padding-top; do not stack a second offset. */
+  scroll-margin-top: 0;
 }
 
+.results-banner,
 .results-heading,
 .results-grid {
   max-width: 1480px;
@@ -1161,16 +1162,160 @@ a {
   margin-left: auto;
 }
 
-.results-heading {
-  padding-bottom: 33px;
-  border-bottom: 1px solid var(--border);
+/* Clear threshold between the request interface and the report. */
+.results-banner {
+  position: relative;
+  padding-bottom: clamp(34px, 5vw, 56px);
+  animation: results-enter 900ms cubic-bezier(0.2, 0.72, 0.18, 1) both;
 }
 
-.results-heading h2 {
-  max-width: 1000px;
+.results-banner::before {
+  display: block;
+  width: 56px;
+  height: 1px;
+  margin-bottom: 26px;
+  background: var(--accent);
+  content: "";
+}
+
+.results-banner h2 {
+  max-width: 1100px;
   margin: 18px 0 0;
-  font-size: clamp(45px, 6vw, 82px);
+  color: #f3f1e9;
+  font-family: var(--display-font);
+  font-size: clamp(40px, 6.4vw, 92px);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 0.98;
+  text-transform: uppercase;
   overflow-wrap: anywhere;
+  outline: none;
+}
+
+.results-banner-note {
+  max-width: 560px;
+  margin: 22px 0 0;
+  color: #c0c6c5;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.results-heading {
+  padding: 26px 0 33px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  animation: results-enter 900ms cubic-bezier(0.2, 0.72, 0.18, 1) 120ms both;
+}
+
+.results-inspection-title {
+  max-width: 1000px;
+  margin: 12px 0 0;
+  color: #e9e8e0;
+  font-family: var(--display-font);
+  font-size: clamp(26px, 3.2vw, 40px);
+  font-weight: 400;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.results-grid {
+  animation: results-enter 900ms cubic-bezier(0.2, 0.72, 0.18, 1) 240ms both;
+}
+
+@keyframes results-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+}
+
+/* Floating prompt shown while the finished report is still below the fold. */
+.results-jump {
+  position: fixed;
+  z-index: 25;
+  bottom: 26px;
+  /* Right edge, so it never covers the Mapbox attribution along the map. */
+  right: clamp(24px, 5.3vw, 88px);
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 12px;
+  padding: 0 18px;
+  border: 1px solid rgba(194, 214, 174, 0.5);
+  background: rgba(8, 12, 16, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  animation: results-jump-in 500ms cubic-bezier(0.2, 0.72, 0.18, 1) both;
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.results-jump:hover,
+.results-jump:focus-visible {
+  border-color: var(--accent);
+  background: rgba(20, 28, 24, 0.94);
+}
+
+.results-jump svg {
+  width: 15px;
+  height: 15px;
+  animation: results-jump-nudge 2.4s ease-in-out infinite;
+}
+
+@keyframes results-jump-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+}
+
+@keyframes results-jump-nudge {
+  50% {
+    transform: translateY(3px);
+  }
+}
+
+/* Analysis-in-progress detail. */
+.agent-progress-body {
+  min-width: 0;
+}
+
+.agent-progress-request {
+  color: #c9d1cd !important;
+  font-family: var(--display-font);
+  font-size: 14px !important;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.agent-progress-tools {
+  display: grid;
+  gap: 5px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--text-secondary);
+  font-family: var(--mono-font);
+  font-size: 10px;
+  letter-spacing: 0.03em;
+  list-style: none;
+}
+
+.agent-progress-tools li::before {
+  margin-right: 8px;
+  color: var(--accent-deep);
+  content: "·";
+}
+
+.agent-progress-elapsed {
+  color: var(--text-muted) !important;
+  font-family: var(--mono-font);
+  font-size: 10px !important;
 }
 
 .request-quote {
@@ -2271,8 +2416,20 @@ a {
     padding: 70px 18px;
   }
 
-  .results-heading h2 {
-    font-size: clamp(43px, 11vw, 64px);
+  .results-banner h2 {
+    font-size: clamp(34px, 10vw, 52px);
+    letter-spacing: 0.03em;
+  }
+
+  .results-banner-note {
+    font-size: 14px;
+  }
+
+  .results-jump {
+    right: 18px;
+    bottom: 18px;
+    max-width: calc(100vw - 36px);
+    font-size: 11px;
   }
 
   .results-grid {
