@@ -203,22 +203,188 @@ a {
   pointer-events: none;
 }
 
-.earth-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* Static CSS Earth. No canvas/WebGL: the surface is the existing equirectangular
+   texture, panned and zoomed with GPU transforms per journey scene. */
+.earth-stage {
+  --earth-size: min(64vh, 46vw);
+  position: absolute;
+  top: 50%;
+  right: clamp(24px, 7vw, 120px);
+  width: var(--earth-size);
+  height: var(--earth-size);
+  transform: translateY(-50%);
 }
 
-.earth-render-error {
+.earth-halo {
   position: absolute;
-  right: 8%;
-  bottom: 17%;
-  max-width: 300px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  background: rgba(9, 14, 18, 0.86);
-  color: var(--warning);
-  font-size: 13px;
+  inset: -7%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    transparent 61%,
+    rgba(60, 143, 173, 0.34) 68%,
+    rgba(60, 143, 173, 0.08) 78%,
+    transparent 86%
+  );
+  transition: opacity 900ms ease;
+}
+
+.earth-disc {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #0b2233;
+  box-shadow: 0 0 80px rgba(46, 112, 140, 0.25);
+  transition: transform 1100ms cubic-bezier(0.2, 0.72, 0.18, 1);
+}
+
+.earth-surface {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 400%;
+  height: 200%;
+  background: url("/textures/earth_atmos_2048.jpg") center / 100% 100% no-repeat;
+  transform-origin: var(--earth-origin-x) var(--earth-origin-y);
+  transform: translate(var(--earth-tx), var(--earth-ty)) scale(var(--earth-zoom));
+  transition: transform 1400ms cubic-bezier(0.22, 0.7, 0.2, 1);
+  will-change: transform;
+}
+
+.earth-surface::after {
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  background: url("/textures/earth_clouds_1024.png") center / 100% 100% no-repeat;
+  content: "";
+}
+
+.earth-shade {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 236, 205, 0.16), transparent 46%),
+    radial-gradient(circle at 50% 50%, transparent 52%, rgba(3, 8, 14, 0.62) 100%);
+  box-shadow: inset 0 0 60px rgba(3, 8, 14, 0.7);
+}
+
+.earth-study-marker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  transition: opacity 900ms ease 500ms;
+}
+
+.earth-study-marker span {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #e0efc9;
+  box-shadow: 0 0 0 5px rgba(216, 237, 189, 0.28), 0 0 0 1px #d8edbd;
+  animation: earth-marker-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes earth-marker-pulse {
+  50% {
+    box-shadow: 0 0 0 9px rgba(216, 237, 189, 0.12), 0 0 0 1px #d8edbd;
+  }
+}
+
+.earth-caption {
+  position: absolute;
+  right: 0;
+  bottom: -34px;
+  left: 0;
+  color: rgba(223, 229, 226, 0.7);
+  font-family: var(--mono-font);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* Africa to West Africa to Nigeria to Plateau.
+   The surface is a 4S x 2S equirectangular texture. The transform origin is the
+   target point (fx, fy) and the translate (0.125 - fx, 0.25 - fy) moves it to the
+   disc centre, so scaling zooms in on that location. */
+.earth-visual {
+  --earth-origin-x: 55.556%; /* lon 20, lat 2 */
+  --earth-origin-y: 48.889%;
+  --earth-tx: -43.056%;
+  --earth-ty: -23.889%;
+  --earth-zoom: 1;
+}
+
+.earth-visual[data-scene="1"] { /* lon 0, lat 10 */
+  --earth-origin-x: 50%;
+  --earth-origin-y: 44.444%;
+  --earth-tx: -37.5%;
+  --earth-ty: -19.444%;
+  --earth-zoom: 1.8;
+}
+
+.earth-visual[data-scene="2"] { /* Du, Jos South: lon 8.866686, lat 9.766663 */
+  --earth-origin-x: 52.463%;
+  --earth-origin-y: 44.574%;
+  --earth-tx: -39.963%;
+  --earth-ty: -19.574%;
+  --earth-zoom: 3;
+}
+
+.earth-visual[data-scene="3"] {
+  --earth-origin-x: 52.463%;
+  --earth-origin-y: 44.574%;
+  --earth-tx: -39.963%;
+  --earth-ty: -19.574%;
+  --earth-zoom: 4.6;
+}
+.earth-visual[data-scene="2"] .earth-study-marker,
+.earth-visual[data-scene="3"] .earth-study-marker {
+  opacity: 1;
+}
+
+.earth-visual[data-scene="1"] .earth-disc {
+  transform: scale(1.04);
+}
+
+.earth-visual[data-scene="2"] .earth-disc,
+.earth-visual[data-scene="3"] .earth-disc {
+  transform: scale(1.08);
+}
+
+.earth-visual[data-scene="3"] .earth-halo {
+  opacity: 0.35;
+}
+
+@media (max-width: 760px) {
+  .earth-stage {
+    --earth-size: min(78vw, 46vh);
+    top: auto;
+    right: 50%;
+    bottom: 12%;
+    transform: translateX(50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .earth-surface,
+  .earth-disc,
+  .earth-halo,
+  .earth-study-marker {
+    transition: none;
+  }
+
+  .earth-study-marker span {
+    animation: none;
+  }
 }
 
 .journey-topline {
@@ -562,9 +728,8 @@ a {
   background: #0d151a;
 }
 
-.mapbox-canvas,
-.mapbox-canvas .mapboxgl-canvas-container,
-.mapbox-canvas canvas {
+/* Dedicated, empty Mapbox mount point. Mapbox sizes its own canvas. */
+.mapbox-canvas {
   position: absolute;
   inset: 0;
   width: 100%;

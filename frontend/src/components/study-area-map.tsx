@@ -1,6 +1,9 @@
 "use client";
 
-import mapboxgl, { type Map as MapboxMap } from "mapbox-gl";
+import mapboxgl, {
+  type GeoJSONSource,
+  type Map as MapboxMap,
+} from "mapbox-gl";
 import { useEffect, useRef, useState } from "react";
 import type { RasterBounds } from "./geospatial-data-panel";
 
@@ -120,36 +123,66 @@ export default function StudyAreaMap({
 }) {
   const mapContainer = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapboxMap | null>(null);
+  const boundsRef = useRef<RasterBounds | null>(rasterBounds);
   const [layerMenuOpen, setLayerMenuOpen] = useState(false);
   const [fallbackZoom, setFallbackZoom] = useState(1);
-  const [mapError, setMapError] = useState(false);
+  const [mapError, setMapError] = useState<string | null>(null);
 
+  // Create the Mapbox map exactly once. The study-area bounds arrive later and
+  // are applied by the effect below, so the map is never torn down and rebuilt
+  // (each rebuild opened a new WebGL context on a not-yet-cleaned container).
   useEffect(() => {
-    if (!mapboxToken || !mapContainer.current) return;
+    const container = mapContainer.current;
+    if (!mapboxToken || !container) return;
+
+    // Mapbox requires a dedicated, empty element.
+    if (container.childNodes.length > 0) container.replaceChildren();
 
     mapboxgl.accessToken = mapboxToken;
-    const map = new mapboxgl.Map({
-      container: mapContainer.current,
-      style: "mapbox://styles/mapbox/satellite-streets-v12",
-      center: rasterBounds
-        ? [
-            (rasterBounds.west + rasterBounds.east) / 2,
-            (rasterBounds.south + rasterBounds.north) / 2,
-          ]
-        : fallbackCenter,
-      zoom: 11,
-      attributionControl: true,
-      cooperativeGestures: true,
-    });
+    let map: MapboxMap;
+    try {
+      const initialBounds = boundsRef.current;
+      map = new mapboxgl.Map({
+        container,
+        style: "mapbox://styles/mapbox/satellite-streets-v12",
+        center: initialBounds
+          ? [
+              (initialBounds.west + initialBounds.east) / 2,
+              (initialBounds.south + initialBounds.north) / 2,
+            ]
+          : fallbackCenter,
+        zoom: 11,
+        attributionControl: true,
+        cooperativeGestures: true,
+      });
+    } catch (error) {
+      const message =
+        error instanceof Error && error.message
+          ? `Map could not be started: ${error.message}`
+          : "Map could not be started. A WebGL-capable browser is required.";
+      queueMicrotask(() => setMapError(message));
+      return;
+    }
 
     mapRef.current = map;
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (mapRef.current === map) map.resize();
+    });
+    resizeObserver.observe(container);
+
+    map.on("load", () => setMapError(null));
+    map.on("webglcontextlost", () =>
+      setMapError("The map's graphics context was lost. Reload to restore it."),
+    );
+    map.on("webglcontextrestored", () => setMapError(null));
 
     map.on("style.load", () => {
       if (map.getSource("vera-raster-footprint")) return;
 
       map.addSource("vera-raster-footprint", {
         type: "geojson",
-        data: getFootprintData(rasterBounds),
+        data: getFootprintData(boundsRef.current),
       });
       map.addLayer({
         id: "vera-raster-footprint-fill",
@@ -186,23 +219,55 @@ export default function StudyAreaMap({
       });
     });
 
-    map.on("error", () => setMapError(true));
-
-    if (rasterBounds) {
-      map.once("load", () => {
-        map.fitBounds(
-          [
-            [rasterBounds.west, rasterBounds.south],
-            [rasterBounds.east, rasterBounds.north],
-          ],
-          { padding: 40, duration: 0 },
+    map.on("error", (event) => {
+      const error = event.error as (Error & { status?: number }) | undefined;
+      const status = error?.status;
+      if (status === 401 || status === 403) {
+        setMapError(
+          `Mapbox rejected the request (HTTP ${status}). Check that the public token is valid and allowed for this site and the satellite-streets style.`,
         );
-      });
-    }
+      } else if (status === 404) {
+        setMapError("The configured Mapbox style could not be found (HTTP 404).");
+      } else {
+        setMapError(
+          `Map data could not be loaded${error?.message ? `: ${error.message}` : "."} Check the Mapbox token and connection.`,
+        );
+      }
+    });
 
     return () => {
-      map.remove();
+      resizeObserver.disconnect();
       mapRef.current = null;
+      map.remove();
+      container.replaceChildren();
+    };
+  }, []);
+
+  // Apply study-area bounds to the existing map without recreating it.
+  useEffect(() => {
+    boundsRef.current = rasterBounds;
+    const map = mapRef.current;
+    if (!map || !rasterBounds) return;
+
+    const applyBounds = () => {
+      const source = map.getSource("vera-raster-footprint") as
+        | GeoJSONSource
+        | undefined;
+      source?.setData(getFootprintData(rasterBounds) as never);
+      map.fitBounds(
+        [
+          [rasterBounds.west, rasterBounds.south],
+          [rasterBounds.east, rasterBounds.north],
+        ],
+        { padding: 40, duration: 0 },
+      );
+    };
+
+    if (map.isStyleLoaded()) applyBounds();
+    else map.once("load", applyBounds);
+
+    return () => {
+      map.off("load", applyBounds);
     };
   }, [rasterBounds]);
 
@@ -325,7 +390,7 @@ export default function StudyAreaMap({
 
       {mapError && mapboxToken && (
         <div className="map-error" role="status">
-          Map data could not be loaded. Check the Mapbox token and connection.
+          {mapError}
         </div>
       )}
       <div className="map-attribution">
