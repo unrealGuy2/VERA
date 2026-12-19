@@ -322,6 +322,13 @@ export function VeraDashboard() {
           <div className="journey-sticky">
             <div aria-hidden="true" className="journey-graticule" />
             <EarthGlobe journeyRef={journeyRef} />
+            <div
+              aria-hidden="true"
+              className="hero-wordmark"
+              data-scene={activeScene}
+            >
+              <span className="hero-wordmark-v">V</span>ERA
+            </div>
             <div className="journey-topline">
               <span>VERA / Earth observatory</span>
             </div>
