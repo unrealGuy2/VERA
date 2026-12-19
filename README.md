@@ -81,10 +81,19 @@ Run backend tests from `backend/`:
 
 ## Earth visualization
 
-The landing Earth visual is a static, CSS-only view (no WebGL) that uses the
-locally served Earth surface and cloud textures, so the Mapbox map owns the
-page's only WebGL context. The Plateau marker denotes an approximate study
+The landing page renders an interactive, textured 3D Earth with Three.js. It
+uses locally served Earth surface, relief, specular, and cloud textures from the
+[official Three.js planet examples](https://github.com/mrdoob/three.js/tree/dev/examples/textures/planets),
+and follows a scroll-driven journey from Africa to West Africa, Nigeria, and the
+Plateau study area. The globe's Plateau marker denotes an approximate study
 center, not an authoritative boundary.
+
+The globe and the Mapbox study-area map each use their own WebGL context. To keep
+them from competing, the globe's render loop pauses while the landing journey is
+outside the viewport or the browser tab is hidden, and it disposes its geometry,
+materials, textures, and renderer on unmount. The Mapbox map is created once on a
+dedicated empty container, resizes with it, and reports style, tile, token, and
+WebGL context-loss errors in the map panel.
 
 ## Temporary hackathon deployment
 

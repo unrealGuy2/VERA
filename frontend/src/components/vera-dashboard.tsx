@@ -6,7 +6,7 @@ import {
   GeospatialDataPanel,
   type RasterBounds,
 } from "./geospatial-data-panel";
-import { EarthVisual } from "./earth-visual";
+import { EarthGlobe } from "./earth-globe";
 import { InspectionMarkdown } from "./inspection-markdown";
 import {
   normalizeInspectionResult,
@@ -302,7 +302,7 @@ export function VeraDashboard() {
         >
           <div className="journey-sticky">
             <div aria-hidden="true" className="journey-graticule" />
-            <EarthVisual activeScene={activeScene} />
+            <EarthGlobe journeyRef={journeyRef} />
             <div className="journey-topline">
               <span>VERA / Earth observatory</span>
             </div>
